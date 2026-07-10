@@ -25,7 +25,7 @@ The linter should not trust an inspect tool that only reports already-suspicious
 Main checker:
 
 ```bash
-npx tsx skills/make-video/scripts/hf-checker.ts <projectDir> \
+npx tsx ./hf-checker.ts <projectDir> \
   [--json] [--no-render] [--ack-gate] [--collision] [--no-cache] \
   [--strict] [--fps=N] [--tolerance=PX]
 ```
@@ -33,7 +33,7 @@ npx tsx skills/make-video/scripts/hf-checker.ts <projectDir> \
 Geometry sweep subprocess:
 
 ```bash
-npx tsx skills/make-video/scripts/hf/geom-sweep.ts <hfDir> \
+npx tsx ./geom-sweep.ts <hfDir> \
   --fps=2 --tolerance=2 --out=/tmp/hf-sweep.json
 ```
 

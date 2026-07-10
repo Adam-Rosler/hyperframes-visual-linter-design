@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Four seekable GSAP motion recipes from the HyperFrames animation workflow."
+    />
+    <title>Motion recipes | HyperFrames animation workflow</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"
+    ></script>
+    <script
+      defer
+      src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"
+    ></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a
+        class="brand"
+        href="https://github.com/Adam-Rosler/hyperframes-animation-workflow/blob/main/ARTICLE.md"
+      >
+        Motion recipes
+      </a>
+      <nav class="topnav" aria-label="Repository links">
+        <a href="https://github.com/Adam-Rosler/hyperframes-animation-workflow/blob/main/ARTICLE.md">Article</a>
+        <a href="https://github.com/Adam-Rosler/hyperframes-animation-workflow/blob/main/PROMPTS.md">Prompts</a>
+        <a href="https://github.com/Adam-Rosler/hyperframes-animation-workflow">GitHub</a>
+      </nav>
+    </header>
+
+    <main class="page">
+      <section class="demo-column" aria-label="Interactive motion example">
+        <div class="tabs" role="tablist" aria-label="Motion recipe">
+          <button class="tab is-active" role="tab" aria-selected="true" data-demo="type">
+            Timed type
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-demo="route">
+            Drawn route
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-demo="impact">
+            Impact
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-demo="transition">
+            Transition
+          </button>
+        </div>
+
+        <div class="stage-frame">
+          <div
+            id="stage"
+            class="stage"
+            role="img"
+            aria-label="Animated example preview"
+          ></div>
+        </div>
+
+        <div class="transport" aria-label="Playback controls">
+          <button id="play-button" class="icon-button" type="button" title="Play">
+            <i data-lucide="play" aria-hidden="true"></i>
+            <span class="sr-only">Play</span>
+          </button>
+          <button id="replay-button" class="icon-button" type="button" title="Replay">
+            <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+            <span class="sr-only">Replay</span>
+          </button>
+          <input
+            id="scrubber"
+            class="scrubber"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            aria-label="Animation progress"
+          />
+          <output id="time-output" for="scrubber">0.00 / 0.00s</output>
+        </div>
+      </section>
+
+      <aside class="notes">
+        <p id="recipe-label" class="eyebrow">RECIPE 01</p>
+        <h1 id="recipe-title">Transcript-led kinetic type</h1>
+        <p id="recipe-description" class="description"></p>
+
+        <div class="facts" aria-label="Recipe details">
+          <div>
+            <span>Pattern</span>
+            <strong id="recipe-pattern"></strong>
+          </div>
+          <div>
+            <span>Timing</span>
+            <strong id="recipe-timing"></strong>
+          </div>
+        </div>
+
+        <div class="code-header">
+          <h2>Timeline</h2>
+          <button id="copy-button" class="icon-button" type="button" title="Copy code">
+            <i data-lucide="copy" aria-hidden="true"></i>
+            <span class="sr-only">Copy code</span>
+          </button>
+        </div>
+        <pre class="code-block"><code id="recipe-code"></code></pre>
+      </aside>
+    </main>
+
+    <footer>
+      <p>Every example uses one paused timeline. The player calls `play()` for preview; a renderer can seek the same timeline to any time.</p>
+    </footer>
+  </body>
+</html>

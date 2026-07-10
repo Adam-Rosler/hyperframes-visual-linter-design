@@ -1,15 +1,30 @@
-# HyperFrames visual linter design
+# The animation workflow I use with AI
 
-Source lint can pass while the rendered frame is broken.
+Most weak AI animation starts with one oversized request: write the story, invent the design, animate it, and judge the result.
 
-This repo documents the browser-rendered visual linter design I used for HyperFrames: a headless Chrome geometry sweep that seeks the animation timeline, captures every visible DOM element, and classifies visual failures like text occlusion, caption-band collisions, clipped text, off-canvas content, unsafe zones, and stale acknowledgements.
+This repo contains the smaller workflow I use for HyperFrames videos. Each stage produces something I can inspect before the next stage starts.
 
-Start here:
+- [Read the article](ARTICLE.md)
+- [Follow the full workflow](WORKFLOW.md)
+- [Use the prompt pack](PROMPTS.md)
+- [Open the live motion examples](https://adam-rosler.github.io/hyperframes-animation-workflow/)
+- [Read the rendered-frame linter design](VISUAL-LINTER.md)
+- [Give the linter prompt to an agent](VISUAL-LINTER-PROMPT.md)
 
-- `DESIGN.md`: full rebuildable method and classifier spec
-- `PROMPT.md`: copy-paste prompt to give an agent or engineer
+The examples use HTML, CSS, GSAP, and one paused timeline. The planning and review method also transfers to other animation stacks.
 
-Core idea:
+## What is included
 
-Run the animation in Chrome. Seek the timeline. Capture every visible element. Classify the rendered geometry. Return selector, timestamp, measurement, and fix.
+- Four runnable motion examples with play, pause, replay, and frame scrubbing
+- A real `shot-plan.json` example
+- Exact starting ranges for entrances, exits, staggers, holds, and transitions
+- Four prompts for concept, shot planning, scene authoring, and review
+- The geometry-capture schema and classifier thresholds for the visual linter
 
+## Why I did not publish the production file
+
+My production checker knows about my project schema, render API, caption lanes, acknowledgement files, and local asset layout. Publishing that file unchanged would make people remove my plumbing before they could use the useful part.
+
+`VISUAL-LINTER.md` contains the reusable method: browser setup, timeline seeking, element capture, persistence, thresholds, findings, trace hashing, and implementation pseudocode. The live examples are clean standalone code.
+
+MIT licensed.

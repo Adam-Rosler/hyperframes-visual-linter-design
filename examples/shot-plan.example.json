@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 60,
+    "durationS": 24
+  },
+  "mechanism": "A cache saves prior token work so the model can reuse it during generation.",
+  "controllingMetaphor": "A receipt desk that files completed work for later reuse.",
+  "styleFrame": {
+    "palette": [
+      "#111316",
+      "#F3EFE8",
+      "#FF5A36",
+      "#2E6CFF",
+      "#00A86B"
+    ],
+    "type": "Heavy grotesk for the idea, monospace for token and cost labels.",
+    "finalFrame": "A new token takes the short blue route past a locked receipt tray while the cost counter holds at 1x."
+  },
+  "namedRhythm": "interrupt-build-route-impact-hold",
+  "beats": [
+    {
+      "id": "b1-repeat",
+      "timeS": [
+        0,
+        5.2
+      ],
+      "narration": "Without a cache, the model repeats work it already finished.",
+      "viewerQuestion": "What work is being repeated?",
+      "finalFrame": "Three copies of the same receipt sit under a red print head while the cost counter reads 3x.",
+      "motionFamily": "kinetic-type",
+      "motionVerbs": [
+        "prints",
+        "stacks",
+        "counts-up",
+        "jolts"
+      ],
+      "techniques": [
+        "per-word-reveal",
+        "counter",
+        "impact"
+      ],
+      "depthStack": [
+        "paper texture and registration marks",
+        "receipt stack and print head",
+        "cost counter and ink flecks"
+      ],
+      "legibilityPlan": "The counter sits on a solid cream plate.",
+      "transitionOut": "whip-pan"
+    },
+    {
+      "id": "b2-file",
+      "timeS": [
+        5.2,
+        10.8
+      ],
+      "narration": "The cache files that work after the first pass.",
+      "viewerQuestion": "Where does the completed work go?",
+      "finalFrame": "One stamped receipt slides into a blue tray and locks in place.",
+      "motionFamily": "physics-impact",
+      "motionVerbs": [
+        "stamps",
+        "slides",
+        "locks",
+        "glints"
+      ],
+      "techniques": [
+        "spring-press",
+        "mask-reveal",
+        "moving-light"
+      ],
+      "depthStack": [
+        "desk grain and large filed watermark",
+        "tray and receipt",
+        "stamp ring and edge glint"
+      ],
+      "legibilityPlan": "The FILED label is printed inside the opaque receipt.",
+      "transitionOut": "velocity-matched-upward"
+    },
+    {
+      "id": "b3-reuse",
+      "timeS": [
+        10.8,
+        17.4
+      ],
+      "narration": "The next token reuses the saved result instead of printing it again.",
+      "viewerQuestion": "What changes on the next token?",
+      "finalFrame": "A token follows a short blue route from the locked tray to the output while the red print route fades.",
+      "motionFamily": "line-draw",
+      "motionVerbs": [
+        "draws",
+        "routes",
+        "bypasses",
+        "dims"
+      ],
+      "techniques": [
+        "svg-path-draw",
+        "object-flow",
+        "focus-pull"
+      ],
+      "depthStack": [
+        "faint route grid",
+        "blue and red paths with token",
+        "route labels and endpoint pulse"
+      ],
+      "legibilityPlan": "Route labels use solid dark chips with light text.",
+      "transitionOut": "zoom-through"
+    },
+    {
+      "id": "b4-payoff",
+      "timeS": [
+        17.4,
+        24
+      ],
+      "narration": "Generation gets cheaper because the model stops paying for the same work.",
+      "viewerQuestion": "Why should the viewer care?",
+      "finalFrame": "The blue shortcut fills the frame, the cost counter drops from 3x to 1x, and the saved receipt remains visible.",
+      "motionFamily": "data-material",
+      "motionVerbs": [
+        "drops",
+        "fills",
+        "settles",
+        "holds"
+      ],
+      "techniques": [
+        "counter",
+        "progress-fill",
+        "camera-push"
+      ],
+      "depthStack": [
+        "quiet receipt texture",
+        "hero 1x counter and shortcut",
+        "saved-work label and blue edge light"
+      ],
+      "legibilityPlan": "The hero number and saved-work label sit on opaque surfaces.",
+      "transitionOut": "none"
+    }
+  ],
+  "varietyBudget": {
+    "maxSharedMotionFamilyRatio": 0.6,
+    "heroBeats": [
+      "b3-reuse",
+      "b4-payoff"
+    ],
+    "forbiddenRepeats": [
+      "same fade-and-rise entrance across beats",
+      "database cylinder",
+      "dashboard card grid"
+    ]
+  },
+  "qaTargets": {
+    "sampleFrames": 16,
+    "seamsS": [
+      5.2,
+      10.8,
+      17.4
+    ],
+    "manualReviewPasses": 3
+  }
+}

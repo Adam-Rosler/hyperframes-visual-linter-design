@@ -1,4 +1,4 @@
-# Copy-paste implementation prompt
+# Copy-paste visual-linter prompt
 
 Build a browser-rendered visual linter for a HyperFrames-style animation system.
 
@@ -26,4 +26,3 @@ Selector `#title` is clipped 30px by an ancestor `clip-path` at 4.5s. Move it in
 Selector `#dossier` overlaps the caption band by 105px from 11.5s to 13.0s. Move the scene slot above the caption band or shorten its height.
 
 Selector `#stamp` covers more than 15 percent of an atomic label. Fade the label out before `#stamp` lands or move `#stamp` away from the label.
-
