@@ -1,117 +1,155 @@
-# Animation workflow
+# Full video production workflow
 
-This is the production version of the article. It assumes a short narrated explainer rendered from HTML, CSS, and GSAP. Adjust the format constants for your own renderer.
+This is the operational checklist behind the article. Use the installable [`make-video-pipeline` skill](skills/make-video-pipeline/SKILL.md) to give an agent the same staged process.
 
-## Files produced
+## 1. Route
 
-```text
-brief.md
-design.md
-script.md
-shot-plan.json
-index.html
-review/contact-sheet.png
-review/findings.json
-out/video.mp4
-```
+Inputs can be an idea, article, URL, script, music track, pull request, or raw recording.
 
-The file names are not mandatory. The checkpoints are.
+When sourcing from creator demand, refresh the vetted creator database first if it is stale. Rank candidate posts against each creator's own median, not by raw view count. When sourcing from your own channel, read the latest analytics synthesis and check that the topic has not already shipped.
 
-## 1. Scope the mechanism
+Decide:
 
-Write one sentence describing the behavior the video explains.
+- generated-voice animation or real-voice face-cam
+- exact script or bullet-point delivery
+- short vertical or long horizontal
+- one mechanism or takeaway
 
-Pass:
-
-> A cache saves prior token work so the model can reuse it during generation.
-
-Rewrite:
-
-> KV cache stores tokens, improves speed, changes memory pressure, affects batching, and makes serving cheaper.
-
-The second sentence contains several mechanisms. Choose one or split the video.
-
-Record:
-
-- mechanism
-- audience
-- viewer's starting belief
-- viewer's final understanding
-- target runtime and frame size
+Create the project and record `source.kind` and format in `project.json`.
 
 ## 2. Lock the design
 
-Create a static design contract before animation code.
+Write `brief.md` and `design.md`.
 
-Required fields:
+Required decisions:
 
-- controlling metaphor derived from the mechanism
-- final frame for every beat
-- exact final video frame
-- palette with roles for each color
-- type choices
-- focal object and composition
-- background, middle, and foreground layers
-- safe areas for captions and platform controls
+- mechanism sentence
+- viewer's starting belief and final understanding
+- controlling metaphor
+- style frame
+- exact final frame
+- palette and type
+- named rhythm
+- beat windows
+- motion-family matrix
+- caption and platform keepouts
+- asset plan
 - negative list
 
-Reject a metaphor when the labels explain more than the visual behavior.
+Downstream skills read this contract. They do not replace it with a new direction.
 
-## 3. Lock narration and timing
+## 3A. Generated-voice animation
 
-Write one sentence per beat. Record or synthesize narration before fine motion work.
+1. Write `script.md` with one sentence per frame or beat.
+2. Run the written script through both humanize passes.
+3. Read it aloud.
+4. Generate one voice file per frame.
+5. Normalize word timing:
+   - HeyGen: native words
+   - ElevenLabs/Kokoro: transcribe generated audio
+6. Group frame audio into scene files.
+7. Write `audio_meta.json`.
+8. Continue to visual planning.
 
-Use word timestamps for:
+Per-frame voice files keep repair local. Regenerating one line does not change the rest of the delivery.
 
-- kinetic text
-- callouts
-- state changes
-- counters
-- cuts
+## 3B. Real-voice face-cam
 
-Keep beat boundaries on the output frame grid. At 60fps, align boundaries to multiples of 1/60 second.
+### Prepare while recording
 
-## 4. Write `shot-plan.json`
+Split the script or cue card into four to eight teaching frames. Write `infographics.md` and generate candidate stills while the recording happens. Do not lock shot timing before the real take arrives.
 
-Use [the example](examples/shot-plan.example.json) as a starting point.
+### Ingest
 
-Each beat needs:
+Normalize:
+
+- orientation using rotation metadata
+- target canvas and frame rate
+- mono 48kHz source audio
+- face-aware crop with hair and chin clearance
+- source hash and metadata
+
+### Transcribe
+
+Use word-level ASR. The production Scribe record includes:
+
+```json
+{
+  "text": "word",
+  "start": 1.25,
+  "end": 1.58,
+  "logprob": -0.12,
+  "is_disfluency": false,
+  "is_truncated": false,
+  "gap_after_ms": 410,
+  "gap_after_class": "pause"
+}
+```
+
+Run speech-envelope boundary refinement before computing gaps. Keep the raw audio unchanged.
+
+### Restructure
+
+Read the whole transcript, decide how many standalone videos it contains, then create `shotlist.json`.
+
+The editor may select or reorder contiguous phrases. It may not:
+
+- synthesize words
+- splice a sentence from scattered words
+- rewrite spoken copy
+- use a failed take
+
+Validate every clip by rebuilding its text from the referenced transcript indexes. Require source boundaries to match the first and last word within 50ms.
+
+### Direct
+
+Write `edl.json` with a treatment for every beat.
+
+For an educational short:
+
+- default to half-screen teaching surface plus face
+- keep at least 65 percent of beats non-face
+- allow at most one `face_only` beat in a row
+- map approved infographic assets where a still is enough
+- assign a distinct motion style where animation adds teaching value
+
+## 4. Plan visuals
+
+Write `shot-plan.json` for animated work.
+
+Each beat records:
 
 - time range
+- narration
 - viewer question
-- final frame
+- final paused frame
 - motion family
 - motion verbs
-- selected techniques
-- depth layers
+- techniques
+- depth stack
+- legibility plan
 - transition
 
-Variety targets for a 5 to 7 beat short:
+Use at least three motion families for a multi-beat short. Keep any one family, axis, ease shape, or duration band below about 60 percent of beat entrances.
 
-- at least three broad motion families
-- no family, axis, ease shape, or duration band on more than about 60 percent of beat entrances
-- one primary transition for continuity
-- one or two accent transitions
-- one to three hero beats that earn heavier 3D, canvas, or shader work
+## 5. Resolve media
 
-## 5. Build the visible end state
+Resolve every real asset into a local project path. Record source and hash in a manifest.
 
-Write the HTML and CSS until the held frame works without animation.
+Search order:
 
-Check:
+1. project cache
+2. existing project assets
+3. global cache
+4. provider
 
-- the mechanism reads while paused
-- readable text has its own legible surface over busy imagery
-- main content stays centered while avoiding platform UI
-- the focal subject and copy remain inside the canvas
-- decorative bleed is marked as decorative
-- transformed elements are block-level and have dimensions
+Use real logos, screenshots, photos, and named objects. Keep provider search results out of the final prompt context.
 
-Do not begin by hiding every element. Keep the desired end state visible while designing.
+## 6. Author HyperFrames
 
-## 6. Author one beat at a time
+Build the visible held state in HTML and CSS before entrance tweens.
 
-Use one paused timeline:
+Register one paused GSAP timeline:
 
 ```js
 const tl = gsap.timeline({ paused: true });
@@ -119,15 +157,18 @@ window.__timelines = window.__timelines || {};
 window.__timelines.main = tl;
 ```
 
-For each beat:
+Rules:
 
-1. Name the motion verb for every visible element.
-2. Select two to four compatible motion rules.
-3. Build the entrance, hold, and resolution.
-4. Connect the beat to the next scene.
-5. Render before authoring the next complex beat.
+- create the timeline during page initialization
+- use explicit `fromTo` states inside timed scenes
+- use transforms and paint properties
+- seed random-looking placement
+- use finite repeats
+- keep media playback under framework control
+- drive Canvas/WebGL from seek time
+- keep readable copy and the focal subject inside the canvas
 
-### Timing reference
+Starting timing:
 
 | Motion | Range |
 | --- | --- |
@@ -135,116 +176,136 @@ For each beat:
 | Percussive move | 0.15 to 0.30s |
 | Standard entrance | 0.30 to 0.50s |
 | Deliberate move | 0.50 to 0.80s |
-| Atmospheric move | 0.80s or longer |
 | Exit | about 0.25s |
-| Full stagger sequence | under 0.50s |
+| Full stagger | under 0.50s |
 | Motionless hold | under 1.20s in most scenes |
 
-Use these as starting values. The narration and intended weight decide the final timing.
+## 7. Static and runtime checks
 
-### Easing reference
+Run:
 
-| Intent | Starting ease |
-| --- | --- |
-| Clean arrival | `power2.out` or `power3.out` |
-| Weighted arrival | `back.out(1.2)` |
-| Calm camera move | `sine.inOut` |
-| Fast exit | `power2.in` or `power3.in` |
-| Dramatic reveal | `expo.out` |
-| Mechanical continuous motion | `none` |
-
-Avoid one ease and one duration across the whole scene.
-
-### Seek-safe rules
-
-- Build the timeline during page initialization.
-- Use `fromTo` inside timed scenes.
-- Keep ambient motion on the same timeline.
-- Use finite repeats.
-- Seed random-looking placement.
-- Avoid wall-clock time and input state.
-- Animate transforms and paint properties rather than layout dimensions.
-- Split competing transforms across a wrapper and child.
-- Seek canvas or WebGL layers from composition time.
-
-## 7. Connect scenes
-
-The transition carries the outgoing scene into the incoming scene. Avoid emptying the old scene before the transition starts.
-
-Starting recipe for an upward velocity match:
-
-```js
-tl.to(
-  "#outgoing",
-  {
-    y: -150,
-    filter: "blur(30px)",
-    opacity: 0,
-    duration: 0.33,
-    ease: "power2.in"
-  },
-  beatEnd - 0.33
-);
-
-tl.fromTo(
-  "#incoming",
-  { y: 150, filter: "blur(30px)", opacity: 0 },
-  {
-    y: 0,
-    filter: "blur(0px)",
-    opacity: 1,
-    duration: 0.65,
-    ease: "power2.out"
-  },
-  beatEnd - 0.03
-);
+```bash
+npx hyperframes lint
+npx hyperframes validate
+npx hyperframes inspect
 ```
 
-Use a hard cut for a deliberate interruption. Use a shader transition on a small number of payoff moments.
+For sub-compositions, capture midpoint snapshots. Static tools inspect files in isolation; snapshots exercise the mounted composition.
 
-## 8. Render and inspect
+## 8. Render and look
 
-For each substantial scene, run at least three loops:
+Render a draft. Extract the entrance, hold, payoff, and scene-seam frames. Generate a full contact sheet.
 
-1. Render.
-2. Extract the entrance, hold, payoff, and seam frames.
-3. Open the frames.
-4. List concrete defects.
-5. Change the smallest responsible part.
-6. Render again.
+Substantial animation needs at least three render, look, and repair passes.
 
-Build a contact sheet across the full video. Review it for:
+Review:
 
-- repeated composition
-- flat or empty frames
-- hierarchy
-- payoff strength
-- readable final frame
-- continuity across cuts
+- whether the mechanism reads
+- composition and hierarchy
+- repeated layouts
+- repeated motion families
+- blank or dark frames
+- readable text
+- final thumbnail state
+- one-frame seam defects
 
-## 9. Run the geometry gate
+## 9. Rendered-frame gate
 
-The rendered-frame linter is described in [VISUAL-LINTER.md](VISUAL-LINTER.md).
+Open the composition in Chrome at its authored canvas size. Seek at fixed sample times. Capture the full visible element set.
 
-The minimum gate:
+Classify:
 
-1. Open the composition in Chrome at the authored canvas size.
-2. Seek the timeline at fixed sample times.
-3. Capture every visible element and its rendered geometry.
-4. Accumulate defects across time.
-5. Emit selector, time range, measurement, and repair.
+- off-canvas subjects
+- safe-zone breaches
+- caption/camera band collisions
+- rendered text overflow
+- ancestor clipping
+- text occlusion
+- short-label truncation
+- optional generic box collision
+- centering balance
+- undriven or static sweeps
 
-Run visual review before the linter. A clean geometry report does not prove that a scene has taste or teaches the mechanism.
+Accumulate by persistence. Emit selector, time range, measurement, and repair.
 
-## Completion check
+Review findings need a written `design` or `false-positive` decision. Hard defects require a rerender where the finding disappears. Seal acknowledgements against the exact trace and MP4.
 
-- The mechanism fits in one sentence.
-- Every beat has a designed final frame.
-- Every visible element has a motion verb or deliberate stillness.
-- The video uses more than one broad motion family.
-- Entrances, exits, and holds have intentional timing.
-- Scene transitions preserve or interrupt momentum on purpose.
-- The contact sheet has been opened and reviewed.
-- Representative seam frames have been inspected.
-- Geometry findings are fixed or recorded as an intentional design decision.
-- The final render matches the current source.
+## 10. Route review flags
+
+Map each flag by kind and source lane.
+
+| Flag | Generated voice | Face-cam |
+| --- | --- | --- |
+| voiceover | Fix one script line and regenerate one voice frame | Select another source take |
+| visual/animation | Edit the owning scene HTML | Edit the owning scene HTML |
+| pacing | Change clip timing and shift later starts | Change EDL/source boundaries |
+| social caption | Update platform field and revalidate | Same |
+
+Use one commit per flag. Rerender, audit, and lint before resolution.
+
+## 11. Audit audio
+
+Generated voice:
+
+- compare a round-trip transcript against the locked script
+- regenerate only failed frames
+
+Face-cam:
+
+- measure integrated loudness in [-18, -14] LUFS
+- reject truncated words in selected clips
+- inspect cut-boundary silence
+- verify shot-list references and render duration
+- check rendered head framing
+
+Do not resynthesize or rewrite the face-cam source.
+
+## 12. Finish
+
+Create:
+
+- on-screen captions from word timestamps
+- platform-specific social copy, humanized before save
+- crop-safe cover candidates
+
+Open the cover images, choose one, and bake it into the final MP4. Rerun the checker because the MP4 bytes changed.
+
+Verify the ship seal against:
+
+- composition source
+- current findings and acknowledgements
+- final covered MP4
+
+## 13. Publish
+
+Confirm an explicit schedule or queue slot.
+
+Publish the sealed MP4 with each platform's own caption. Record the returned post IDs. Archive the project only after the posting service reports success.
+
+## 14. Feed performance back
+
+After the posts have usable analytics:
+
+1. Refresh platform records once.
+2. Group copies of the same video by posting result ID.
+3. Compute per-platform medians from your own history.
+4. Tag each result: hit above 2 times median views, normal from 0.5 to 2 times, bomb below 0.5 times.
+5. Compare recent performance with full history.
+6. Name the real posts and numbers behind every pattern.
+7. Write `analytics-synthesis.md` for the next routing pass.
+
+Use only available fields. Do not infer retention, saves, watch time, or audience demographics from views, likes, comments, and shares.
+
+## Definition of done
+
+- Source and lane are recorded.
+- Design contract is locked.
+- Voice path passed its lane-specific validator.
+- Visual plan and composition match.
+- Contact sheet and seam frames were opened.
+- Static checks and rendered-frame gate pass.
+- Audio audit passes.
+- Cover is baked and the final seal is current.
+- Platform captions validate.
+- The final MP4 is the same file that gets uploaded.
+- Returned post IDs make the later analytics loop traceable to this video.

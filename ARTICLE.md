@@ -1,275 +1,458 @@
-# I stopped asking AI to "animate this"
+# The actual pipeline behind my AI videos
 
-Someone asked me why AI animation takes so much back-and-forth that doing the work by hand starts to feel faster.
+I wrote a first version of this article and got the emphasis wrong.
 
-I understood the complaint. I had detailed prompts, valid code, and finished renders that still looked like web cards sliding around a dark canvas. I would ask for more energy, get more movement, and somehow make the result worse.
+I spent most of it explaining easing curves, shot plans, overlap detection, and the render loop. All of that matters, but it made the process sound much smaller than it is. It sounded like I ask an AI to animate a scene, inspect the result, and keep correcting it until it looks good.
 
-I was collapsing several jobs into one request. The model had to understand the idea, choose an art direction, design each frame, choreograph the motion, write the code, and review its own output. It made all of those decisions at once. Any vague decision fell back to a familiar default.
+My actual process starts before animation and continues after the render. An agent moves through a set of skills. Each skill owns one part of production, writes an artifact to disk, and hands that artifact to the next step. Some choices stay creative. Fragile steps use scripts and hard gates.
 
-My current workflow separates those decisions. Each stage leaves behind a file or render I can inspect. I can reject a weak metaphor before code exists, fix a flat still before timing enters the picture, and repair a clipped label without asking for a broad "polish pass."
+Animation is one stage in a larger production system.
 
-I use HyperFrames, HTML, CSS, and GSAP. The same planning loop can sit above another animation stack.
+## What I mean by a skill
 
-## My first review loop missed the small failures
+A skill is a folder with a `SKILL.md` file. It can also contain reference documents, scripts, and assets.
 
-I started by rendering screenshots, giving them to an AI, and asking what looked wrong.
+The name and description tell the agent when the skill should trigger. The body contains the core procedure. Larger instructions sit in references that the agent reads when it reaches that part of the job. Repeated or fragile work becomes a script.
 
-That helped with taste. A contact sheet can expose an empty frame, weak hierarchy, a cheap palette, or five scenes that all use the same composition. AI can spot a giant title covering another giant title.
+This keeps one giant production manual out of the model's context. The agent does not need transcription rules while it is choosing a visual metaphor. It does not need publishing instructions while it is editing a sentence. It loads the relevant knowledge when the work reaches that stage.
 
-Screenshots lose the details needed for a repair. They do not know that `#title` is cut by an ancestor's `clip-path` at 4.5 seconds. They cannot tell which of two overlapping elements paints later. A clean screenshot at 4 seconds says nothing about the collision at 4.3.
+The distinction matters. A long prompt describes what I want once. A skill keeps the method around, points to tested scripts, and tells the agent what evidence it needs before moving on.
 
-The feedback also came back soft:
+My `make-video` skill is the spine. It owns the full arc:
 
-> The heading may be too close to the edge.
+```text
+idea or recording
+  -> route
+  -> design
+  -> script or transcript
+  -> voice and timing
+  -> shot plan
+  -> HyperFrames composition
+  -> render
+  -> visual and audio gates
+  -> cover and captions
+  -> ship seal
+  -> publish
+  -> analytics
+  -> next route
+```
 
-An animation agent needs a selector, a timestamp, a measurement, and a concrete edit:
+The spine does not try to teach every animation API or transcription edge case. It routes those parts to smaller skills.
 
-> `#title` is clipped 30px by `#reveal-mask` at 4.5s. Move it inside the mask or reduce the inset.
+## The skill graph
 
-I still use screenshots. They are no longer my sole gate.
+These are the main skills involved:
 
-## One mechanism per video
+| Skill | What it owns |
+| --- | --- |
+| `refresh-creators` | Updates the creator-reel database from a vetted watchlist, current platform metrics, and local transcripts. |
+| `make-video` | Chooses the lane, creates the project, locks the design contract, coordinates production, and decides when the work is done. |
+| `humanize` | Edits AI-written scripts, titles, and social copy. It never touches my recorded face-cam speech. |
+| `iphone-recorder` | Starts the phone teleprompter and recorder, keeps the session alive, and records take metadata. |
+| `hyperframes` | Routes video requests and points the agent to the right HyperFrames domain skill. |
+| `hyperframes-core` | Owns the HTML composition contract: clips, tracks, timing, media placement, and deterministic seeking. |
+| `hyperframes-creative` | Owns the visual concept, style frame, typography, palette, beat planning, and narration direction. |
+| `hyperframes-animation` | Supplies atomic motion rules, scene blueprints, transitions, runtime adapters, easing, and stagger patterns. |
+| `hyperframes-media` | Produces or resolves voiceover, word timestamps, captions, music, sound effects, and background removal. |
+| `media-use` | Finds an asset, freezes it into the project, and records its provenance in a media ledger. |
+| `hyperframes-cli` | Scaffolds, lints, validates, inspects, previews, snapshots, and renders the composition. |
+| `publish` | Rechecks the ship seal, schedules the final MP4, records the post IDs, and archives the project. |
+| `video-analytics` | Groups the shipped posts across platforms, compares them with my own baselines, and writes evidence for the next idea pass. |
 
-I begin with one sentence that describes the mechanism. If the sentence needs a second mechanism to make sense, I split the idea.
+The agent gets room to explore during creative direction. A visual metaphor can take several forms. Transcription and publishing use fixed scripts, structured JSON, and exit codes. The agent can invent the scene without inventing a new timestamp format halfway through the project.
 
-For a KV-cache explainer, the sentence could be:
+## Step 1: route the idea
 
-> A cache saves prior token work so the model can reuse it during generation.
+The pipeline starts by choosing what kind of video this is.
 
-That sentence gives the animation something to do. Work accumulates. A storage surface holds it. Later tokens take a shorter route.
+Ideas come from something I am already thinking about, the creator database, current news, or my own channel analytics.
 
-Compare that with "make a cool animation about KV cache." The prompt has a topic, but no physical behavior. The model reaches for a chip, a database cylinder, two cards, and an arrow. The labels do the teaching because the visual has no job.
+`refresh-creators` keeps the external demand data current. It syncs a vetted watchlist, pulls recent reels and live metrics through Instagram Business Discovery, and transcribes new reels locally with Whisper. One process lock prevents two refreshes from writing the database at once. `make-video` reads that database; it does not own the collection job.
 
-I check every beat against that sentence. The beat must reveal a new part of the mechanism or change the viewer's understanding of it.
+The useful signal is performance against each creator's own median. Raw views are misleading when one creator has a much larger audience. A 50,000-view post from a creator who normally gets 5,000 tells me more than a 500,000-view post from someone who normally gets two million.
 
-## Lock the still before motion
+I carry over the topic. The hook, structure, examples, and conclusion come from my own work. Rewording another creator's entire argument is still copying it.
 
-When I animate a weak layout, I end up reviewing the same weak layout across dozens of in-between frames.
+Then `make-video` chooses a lane:
 
-Before I write a tween, I decide:
+- Animation: a HyperFrames explainer with voiceover and authored visuals.
+- Face-cam: my real recording, edited into a tight story with visual teaching on top.
 
-- the controlling metaphor
-- the final state of each beat
+It also decides whether I am reading exact words or speaking from bullet points.
+
+I create the project through the dashboard instead of hand-writing state into a JSON file. The API stamps the format, source type, and stage in `project.json`. Later jobs can tell whether the source is synthesized voice or face-cam, which changes how voice fixes and audits work.
+
+From this point on, the agent or I edit the creative files. The API owns lifecycle state. That separation stops one script with the wrong field from marking a half-finished render ready.
+
+## Step 2: lock one design contract
+
+The agent writes `brief.md` and `design.md` before animation code.
+
+The design file contains:
+
+- one controlling metaphor
+- a locked style frame
+- the exact final frame
 - the palette and type
-- the focal object
-- the background, middle, and foreground layers
-- the exact last frame
+- a named rhythm
+- beat timings
+- a motion-family plan
+- safe areas and caption keepouts
+- an asset plan
+- a negative list
 
-For the cache example, I might use a receipt desk. Tokens arrive as receipts. The first pass stamps and files each receipt. The next pass pulls the filed receipt instead of printing it again. The cost counter drops when the route changes.
+The controlling metaphor comes from the behavior of the idea.
 
-At that point I can design a still. The paused frame should explain the idea. Motion will show cause and timing.
+For a KV-cache video, I might treat prior token work as receipts the first pass has printed and filed. The first pass stamps each receipt. Later tokens pull the filed work instead of printing it again. The cost counter drops when the route changes.
 
-I also write a short negative list. For this example:
+That visual has actions built into it. Receipts print, stamp, stack, file, and get reused. A generic database cylinder with "CACHE" written on it gives the animator almost nothing to work with.
 
-- no database cylinder
-- no dashboard cards
-- no floating labels that explain unseen behavior
-- no blue-purple tech gradient
-- no repeated fade-and-rise entrance
+The style frame is a paused image. If I cannot understand the paused frame, animating it adds confusion. I decide the strongest held frame and the final thumbnail state before writing tweens.
 
-I put the negative list in every prompt that follows, before those defaults spread through the video.
+I write the design once. Downstream skills read it. They do not reopen the palette or metaphor because a later prompt felt more exciting.
 
-## Write a shot plan
+## Step 3A: the face-cam voice path
 
-My shot plan is a small JSON file. Each beat records what the viewer should understand, the final frame, the motion family, the verbs assigned to visible elements, and the transition.
+Face-cam starts with my real recording. I treat the audio as source material.
 
-A beat from the cache example might read:
+Before I record, the pipeline can split the script or cue card into four to eight teaching frames. The agent can generate those infographics while I record. It waits for the real delivery before finalizing timing, because my pace and sentence choices decide the edit.
+
+The `iphone-recorder` skill launches a teleprompter and recorder sized for the phone. Each session has its own process, saved takes, transcript sidecar, and recording metadata. The ingest job then moves the take into its project.
+
+Ingest does more than copy the file:
+
+- reads rotation metadata before deciding portrait or landscape
+- normalizes canvas size and frame rate
+- extracts 48kHz mono audio
+- detects the face on sampled frames
+- computes a crop that keeps hair and chin clearance
+- hashes the source
+
+An iPhone portrait recording can report a landscape raster with a rotation flag. Ignoring that flag produces the wrong format and crop before editing begins.
+
+### The transcription output
+
+The face-cam lane uses ElevenLabs Scribe v2 as production ASR. One confusing detail is worth making explicit: the product is called Scribe v2, while the API model ID is `scribe_v1`.
+
+The extractor converts the audio when needed, calls Scribe, and writes a word-level JSON file:
 
 ```json
 {
-  "id": "b2-reuse",
-  "timeS": [6.2, 11.4],
-  "viewerQuestion": "What changes on the next token?",
-  "finalFrame": "The filed receipt stays visible while the new token bypasses the print station.",
-  "motionFamily": "line-draw",
-  "motionVerbs": ["routes", "stamps", "locks", "counts-down"],
-  "techniques": ["svg-path-draw", "counter", "focus-pull"],
-  "transitionOut": "velocity-matched-upward"
+  "text": "Hello.",
+  "start": 0.819,
+  "end": 1.139,
+  "logprob": -0.113,
+  "is_disfluency": false,
+  "is_truncated": false,
+  "gap_after_ms": 740,
+  "gap_after_class": "pause"
 }
 ```
 
-Writing this JSON takes less time than another round of "make the movement feel better."
+Those fields are editing data.
 
-I scan the shot plan for repetition before coding. If four beats say `slide-reveal`, I change the plan before that repetition turns into hundreds of lines.
+`start` and `end` become cut boundaries. `is_disfluency` identifies fillers. `is_truncated` catches failed takes that end in a cutoff word. The extractor labels the silence after each word as a micro gap, breath, pause, or long take boundary.
 
-For a short explainer I plan at least three motion families. One family can repeat for continuity. Changing `x` to `y` still counts as a slide.
+The extractor also tightens word boundaries against the real speech envelope. Scribe sometimes includes a long pocket of silence inside a word's timestamp. A 10ms RMS energy pass trims that dead air with a small pad, never extends past Scribe's boundary, and never shortens a word below a conservative floor. The transcript reports how much time the pass reclaimed.
 
-Useful families include kinetic type, SVG path drawing, mask reveals, camera moves, terminal traces, physical impacts, stat fills, particle flow, and a small number of 3D or shader beats.
+That detail fixed audible dead space in both face-cam cuts and generated voiceovers.
 
-## Give every element a verb
+A five-minute recording costs a few cents to transcribe. I can use it as production infrastructure instead of treating each transcript as a precious manual step.
 
-"Animate the card" says almost nothing.
+### Editing without rewriting my voice
 
-"The card braces, drops, compresses on contact, and settles while the ink ring expands" gives the model a sequence it can build.
+The agent reads the entire transcript before deciding how many videos the recording contains. One ramble can contain several complete ideas, or one idea with several supporting beats. It does not force a target count.
 
-I name a motion verb for each visible element:
+For each video, the editor:
 
-- a path draws
-- a number counts
-- a label locks
-- a panel folds
-- a token routes
-- a camera pushes
-- a highlight scans
-- a stamp lands
+- drops failed takes and disfluencies
+- chooses the cleanest version of repeated thoughts
+- moves the strongest hook to the front
+- removes throat clearing and repeated setup
+- reorders whole sentences when the join still sounds natural
+- keeps every selected clip as a contiguous slice of the source
 
-Elements can stay still. I make stillness a choice after motion has established the object.
+It writes `shotlist.json` with source times and word indexes.
 
-This also changes how I review. Instead of asking whether the animation feels dynamic, I can ask whether the stamp has enough anticipation, whether the receipt settles after the tray, or whether the camera move competes with the text.
+Then a validator reconstructs every clip's text from the referenced transcript words. The proposed text must match what I said. Source boundaries must match the first and last word within 50ms.
 
-## The timing pattern I use
+The agent can select and reorder complete phrases. It cannot synthesize a replacement word, splice a sentence together from scattered fragments, or run my spoken audio through `humanize`.
 
-Each beat has three phases.
+If I mispronounce something, the fix route looks for another clean take in the same recording. If none exists, the pipeline surfaces it to me. It does not clone my voice to hide the mistake.
 
-Build, around the first 30 percent: elements enter in order of importance. The first move starts 0.1 to 0.3 seconds after the cut, which prevents the scene from appearing as a preassembled slide.
+### Directing the face-cam cut
 
-Breathe, around 30 to 70 percent: the explanation is readable. I allow one ambient behavior, such as a slow light sweep or a small camera drift.
+The director turns `shotlist.json` into `edl.json`.
 
-Resolve, the final 30 percent: the beat hands its momentum to the next scene. Exits move faster than entrances.
+For educational shorts, the default is a half-screen composition: infographic on top, my face below, captions in a reserved strip between them. A bare face beat is a short exception.
 
-These are my starting ranges for short-form work:
+The EDL validator enforces:
 
-| Move | Starting range |
-| --- | --- |
-| Percussive hit | 0.15 to 0.30s |
-| Normal entrance | 0.30 to 0.50s |
-| Deliberate move | 0.50 to 0.80s |
-| Atmospheric motion | 0.80s or longer |
-| Exit | around 0.25s |
-| Total stagger | under 0.50s |
-| Static hold | under 1.20s in most scenes |
+- at least 65 percent of beats use a visual teaching treatment
+- no more than one `face_only` beat in a row
+- every teachable beat has an infographic asset or an authored scene
+- animated beats vary their motion style instead of repeating one card entrance
 
-Narration pace and the object's perceived weight can move those numbers. I mainly want to avoid giving every tween the same 0.5 seconds.
+Some beats stay still. A clean infographic counts as a teaching treatment when it explains the idea better than a forced animation.
 
-Entrances tend to use an out ease because the object arrives fast and settles. Exits use an in ease because the object accelerates away. A `power2.out` entrance and a `power2.in` exit are good baselines. `back.out` adds weight or play. `sine.inOut` works for a calm camera move. Linear motion belongs on a continuous mechanical move, not every entrance.
+## Step 3B: the animation voice path
 
-I vary duration and ease inside a scene. Five elements entering in 0.45 seconds with the same ease look like a preset even when they travel from different directions.
+The animation lane begins with `script.md`. It uses one sentence per frame or narration beat.
 
-Stagger follows hierarchy rather than DOM order. The viewer notices the first moving object first. A headline may arrive before its support marks, while a diagram may draw the route before revealing its labels.
+AI-written copy goes through `humanize` before audio. That skill removes canned openers, inflated claims, fake tension, repeated three-part lists, em dashes, vague conclusions, and other writing habits that make generated copy easy to spot. I read the script aloud after the text pass.
 
-## Four patterns I keep using
+The audio engine generates voice per frame instead of as one long file. I can regenerate a bad line without changing the timing and delivery of every scene after it.
 
-### Transcript-led kinetic type
+The shared audio engine takes a neutral request and returns `audio_meta.json` with provider, file paths, durations, word timestamps, music, and sound-effect cues.
 
-I use word timings from the narration instead of guessing a uniform stagger. Important words can move farther or use a different ease. Filler words can appear with less force.
+The TTS chain is:
 
-The final word might arrive with a 12px move while the first word travels 80px. That decay makes the phrase feel like a camera settling instead of a row of identical labels.
+1. HeyGen when authenticated. It returns native word timestamps.
+2. ElevenLabs when available. The engine transcribes the audio afterward for word timing.
+3. Kokoro as the local fallback. It also runs through transcription for timing.
 
-### Draw the mechanism
+The engine can retrieve background music and sound effects from a catalog. Without credentials, it falls back to local music generation or a bundled sound library. `media-use` freezes the selected assets into the project so the render never depends on a search result changing later.
 
-For a process, I prefer one path and moving objects over several labeled boxes. The path draws with `stroke-dashoffset`. Tokens move only after the route exists. The counter changes at the moment the token crosses the gate.
+Word timestamps feed more than captions. They can trigger keyword glows, state changes, kinetic type, cursor movement, and cuts at the exact spoken word.
 
-The sequence and cause are visible. Text can name the parts.
+## Step 4: plan the visual beats
 
-### Give impacts weight
+The agent writes `shot-plan.json` before `hf/index.html`.
 
-A good landing has anticipation, contact, and settle.
+Each beat records:
 
-The object pulls back for a few frames, accelerates into the surface, compresses on contact, then returns to its resting shape. A short camera jolt and an expanding ring sell the force. A secondary label can settle a fraction later.
+- the viewer question
+- the final paused frame
+- the motion family
+- a verb for every visible element
+- the depth layers
+- the legibility plan
+- the transition out
 
-Moving an object to `y: 0` with `power2.out` gives me a clean entrance. An impact also needs anticipation, contact, and follow-through.
+I scan the plan for repetition before code exists. Changing a slide from the x-axis to the y-axis still counts as the same motion family.
 
-### Match velocity across a cut
+For a short explainer I aim for at least three broad families. No family, axis, ease shape, or duration band should dominate more than about 60 percent of beat entrances.
 
-Two good scenes can feel disconnected when the outgoing scene fades to nothing before the incoming scene starts.
+`hyperframes-creative` owns the concept and frame composition. `hyperframes-animation` supplies the motion vocabulary. The agent combines two to four atomic rules for a scene: perhaps an SVG path draw, a counter, a focus pull, and a weighted stamp. It loads a larger blueprint when the scene needs a multi-phase choreography.
 
-For an upward transition, I move the outgoing content about 150px up with blur over 0.33 seconds using `power2.in`. The incoming content begins about 150px below the frame with the same blur, then decelerates into place with `power2.out`.
+`media-use` resolves named images, icons, music, and sound effects. It checks the project, existing assets, a global cache, and then a provider. It returns one frozen path and records the source in a manifest. Search noise stays out of the authoring context.
 
-The fastest part of the exit meets the fastest part of the entrance at the cut. I reuse one primary transition for most connected beats, then reserve harder cuts or a shader transition for a real change in the argument.
+## Step 5: build a seekable HyperFrames composition
 
-## One seekable timeline
+HyperFrames renders HTML to video. The DOM declares the clips and tracks. GSAP handles most motion.
 
-My production animations sit on one paused GSAP timeline:
+Every composition registers one paused timeline:
 
 ```js
 const tl = gsap.timeline({ paused: true });
 window.__timelines = window.__timelines || {};
 window.__timelines.main = tl;
-
-tl.fromTo(
-  "#headline",
-  { y: 48, opacity: 0 },
-  { y: 0, opacity: 1, duration: 0.46, ease: "power3.out" },
-  0.18
-);
 ```
 
-HyperFrames seeks that timeline to an exact time for every rendered frame. The same time must produce the same pixels.
+The renderer seeks that timeline to an exact frame time. The same time must produce the same pixels.
 
-That setup avoids a category of bugs:
+That contract rules out wall-clock state, unseeded `Math.random()`, infinite repeats, render-time network requests, and timelines created later inside timers. Canvas and WebGL scenes receive the same seek time.
 
-- no wall-clock animation
-- no unseeded random placement
-- no infinite repeat
-- no render-time network request
-- no timeline built later inside a timer
+I use `fromTo` inside timed scenes because both endpoints are explicit. If one object needs an entrance and a slow zoom, I put those transforms on a wrapper and child instead of letting two tweens overwrite the same element.
 
-I use `fromTo` inside timed scenes because both endpoints are explicit. I animate transforms and opacity instead of layout properties. If one element needs an entrance plus a slow zoom, I put the entrance on its wrapper and the zoom on the child. Two transform tweens fighting over one element can produce different states when the renderer seeks out of order.
+Each beat follows a loose three-part shape:
 
-Determinism sounds like renderer plumbing. It also makes review much cheaper. I can scrub to 8.34 seconds, fix a defect, and return to the same frame.
+- Build, around the first 30 percent: elements enter in order of importance.
+- Breathe, around the middle: the idea stays readable with one ambient behavior.
+- Resolve, near the end: the scene hands motion to the next beat.
 
-## Render, look, repair
+Starting ranges for a short:
 
-Code is a poor preview of animation. I render before I trust it.
+| Move | Range |
+| --- | --- |
+| First action after cut | 0.10 to 0.30s |
+| Percussive move | 0.15 to 0.30s |
+| Normal entrance | 0.30 to 0.50s |
+| Deliberate move | 0.50 to 0.80s |
+| Exit | around 0.25s |
+| Full stagger | under 0.50s |
+| Motionless hold | under 1.20s in most scenes |
 
-For each scene I inspect several moments: the entrance, the readable hold, the payoff, and the seam. I also generate a contact sheet across the full video.
+Entrances tend to decelerate with an out ease. Exits accelerate with an in ease. Continuous mechanical motion may be linear. Giving every tween `power2.out` and 0.5 seconds makes the whole video feel like one preset.
 
-I use the contact sheet for questions a person should answer:
+Transitions carry movement between scenes. An upward velocity match can move the outgoing scene about 150px with an accelerating blur over 0.33 seconds. The next scene starts below the frame with the same blur and decelerates into focus. The eye follows one move through the cut.
 
-- Does the mechanism read without the narration?
-- Is the frame empty or crowded?
-- Did three scenes reuse the same layout?
-- Is the payoff the visual peak?
-- Does the final frame work as a thumbnail?
+The public repo includes live, scrubbable examples for transcript-led type, path drawing, impact, and velocity-matched transitions.
 
-I expect the first render to fail in some visible way. My current rule is at least three render, look, and repair passes for substantial animation. Early passes tend to change the composition. Later passes tighten timing and detail.
+## Step 6: render, look, and rebuild
 
-Then the rendered-frame linter handles measurable failures. It opens the composition in Chrome, seeks through the timeline, captures every visible DOM element, and records its bounding box, opacity, z-index, text, clip state, and paint order.
+The code is not the review surface. The render is.
 
-The checker can report:
+The agent renders a draft, extracts representative frames, and opens them. A contact sheet samples the full video, with extra frames around beat boundaries.
 
-- text clipped by an ancestor
-- readable copy covered by a later-painted element
-- a scene panel entering the caption band
-- text overflowing its actual rendered container
-- content held off canvas
-- a composition that stays in bounds but sits off center for most of a beat
+I use screenshots for:
 
-Each finding includes the selector, time range, measurement, and repair hint. I keep generic graphic collision review optional because overlap is often part of the design. Short labels get a lower occlusion tolerance because losing one edge can change the word.
+- whether the metaphor reads
+- frame density and hierarchy
+- repeated compositions
+- weak payoff frames
+- the final thumbnail state
 
-I use contact sheets for taste and the geometry sweep for measurable defects.
+Substantial animation gets at least three render, look, and repair passes. I use early passes to change the scene and later passes to tighten timing and small details.
 
-## I use four prompts instead of one
+My first visual review system stopped at screenshots and AI critique. It caught obvious taste problems, but missed small clipping, short-lived overlaps, caption collisions, and labels covered at one edge.
 
-My old prompt asked for a finished animation. My current prompt chain has four stops:
+That led to the rendered-frame linter.
 
-1. Concept and style frame
-2. Beat-by-beat shot plan
-3. One scene implementation
-4. Render review and targeted repair
+## Step 7: lint what Chrome painted
 
-I do not ask the builder to redesign the concept. I do not ask the reviewer to produce another broad art direction. Each prompt receives the artifact from the stage before it.
+The checker opens the composition in headless Chrome at the real canvas size. It seeks the animation at fixed sample times, waits one animation frame, and captures every visible DOM element.
 
-That keeps corrections local. If the metaphor is weak, I return to the concept file. If the scene feels stiff, I change verbs, easing, or timing. If `#label` is clipped by 18px, I fix that selector.
+Each record includes:
 
-The full prompts, a shot-plan example, live GSAP demos, and the visual-linter design are in this repository.
+- stable selector
+- own text
+- bounding rectangle
+- cumulative opacity
+- z-index and DOM order
+- background and ink signals
+- ancestor clipping
+- rendered text overflow
+- track and semantic flags
 
-## What I decided to publish
+The checker separates text occlusion from generic graphic overlap. Text has strict thresholds. Generic box collision stays optional because a progress fill is supposed to overlap its rail.
 
-I considered dropping my full production checker into GitHub. It knows too much about my own render API, project files, caption layout, and acknowledgement system. A raw copy would make someone untangle my setup before reaching the reusable parts.
+Findings include a selector, timestamp or range, pixel measurement, and repair:
 
-I published the pieces that transfer:
+> `#title` is clipped 30px by `#reveal-mask` at 4.5s. Move it inside the mask or reduce the inset.
 
-- runnable motion examples
-- the shot-plan format
-- staged prompts
-- timing and choreography rules
-- the exact browser sweep schema
-- classifier thresholds and persistence rules
-- implementation pseudocode for the linter
+The checker groups observations over time so an intentional entrance frame does not fail the build. A defect held for at least 250ms receives a different tier from a one-sample transition.
 
-Someone can rebuild the workflow in another stack from those pieces without inheriting my project directory.
+The checker also fails an undriven or static sweep. Measuring a frozen DOM at time zero is not a valid animation audit.
 
-Once I started reviewing separate artifacts, the back-and-forth changed. I stopped asking for a better animation and started correcting one decision at a time.
+A reviewer can acknowledge a review finding as a design choice or false positive with a written reason. Hard defects clear when the checker stops emitting them.
 
-The full kit is at [github.com/Adam-Rosler/hyperframes-animation-workflow](https://github.com/Adam-Rosler/hyperframes-animation-workflow).
+The checker seals every finding against the render and geometry trace. A new render makes the old acknowledgement stale. The agent has to look again.
+
+For face-cam, another guard checks whether an authored overlay covers the detected face or eye band. It emits a review frame instead of declaring every face overlap wrong.
+
+## Step 8: route fixes instead of prompting from scratch
+
+While reviewing in the dashboard, I can flag an exact frame and label the issue as voiceover, visual, caption, pacing, animation, or something else.
+
+The flag router combines that kind with the source lane.
+
+A voiceover flag in the animation lane can update one script line, regenerate one frame's audio, and rerun the voice audit.
+
+The same flag in the face-cam lane searches the transcript for another take and updates the shot list. It never resynthesizes my voice.
+
+A visual flag resolves the clip that owns that timestamp and edits the corresponding HTML. A pacing flag changes clip duration and shifts later starts. A caption flag updates social copy through the API.
+
+Each flag gets its own commit. The pipeline rerenders, audits, and lints before marking the flag resolved.
+
+That makes the correction reversible and keeps one vague note from turning into an unrelated redesign.
+
+## Step 9: audit the audio
+
+The audit changes with the source.
+
+The generated-voice audit transcribes the result and compares it with the locked script. It can regenerate one bad frame without touching clean frames.
+
+Face-cam checks:
+
+- integrated loudness between -18 and -14 LUFS
+- no truncated source word leaked into the cut
+- clean volume around internal cut boundaries
+- valid shot-list references
+- render duration
+- head framing in the rendered MP4
+
+The audit measures my source audio. It does not normalize or resynthesize it after the edit.
+
+## Step 10: captions, cover, and ship seal
+
+There are two kinds of captions in the project.
+
+On-screen captions use `transcript.json` and live inside the video. In the face-cam layout they occupy a dedicated band between the teaching surface and my face. Words light up at their spoken timestamps.
+
+Platform captions are the text posted with the video. Each platform has its own field and length limit. AI-written social copy goes through `humanize`. It never gets substituted across platforms or cut without review.
+
+The cover is part of the MP4. The agent generates several crop-safe candidates, opens the images, chooses the strongest one, and bakes it as the final frame. I get a completed video instead of a request to pick between three unfinished options.
+
+Applying the cover changes the MP4 bytes. That breaks the previous ship seal, so the pipeline runs the checker again and creates a new seal against the covered render.
+
+The file that passed must be the file that gets uploaded.
+
+## Step 11: publish and archive
+
+The `publish` skill verifies the ship seal, reads every platform caption, checks the connected accounts, and asks for confirmation of the schedule or queue slot.
+
+The preferred path is one server call. The server uploads the media, creates the posts, stores the returned post IDs, and archives the project in one transaction.
+
+The fallback path uses a temporary tunnel to serve the local MP4 to the posting service. The tunnel stops after upload.
+
+The server moves a project from ready to archived after the posting service returns a scheduled status and records real post IDs. A folder move is not proof that anything shipped.
+
+At that point the system has:
+
+- the source
+- every edit decision
+- the exact transcript
+- the design contract
+- the composition
+- review findings and reasons
+- the final covered MP4
+- platform copy
+- post IDs
+
+That history is what lets the next fix start from evidence instead of memory.
+
+## Step 12: feed the result into the next video
+
+Publishing ends one production job. Its result becomes input to the next one.
+
+Once the posts have performance data, `video-analytics` refreshes the records and groups platform copies of the same video by `post_result_id`. That keeps one video posted to Instagram, TikTok, YouTube, and other platforms from looking like several unrelated ideas.
+
+For each platform, it computes medians from my own history. It tags a post as a hit above 2 times median views, normal from 0.5 to 2 times, and a bomb below 0.5 times. The thresholds are simple on purpose. They answer whether a post beat my normal result on that platform, not whether it met an invented industry benchmark.
+
+The analysis uses the data the posting service actually returns:
+
+- views
+- likes
+- comments
+- shares
+- posting time
+- the caption that shipped
+
+It does not pretend to know retention curves, saves, audience demographics, or watch time when those fields are unavailable.
+
+The skill compares recent results with lifetime history, looks for hooks and topics shared by real hits, and checks where the same video landed differently across platforms. Every conclusion names the post and its numbers. Two examples with high variance stay two examples, not a new law of content.
+
+The output ends with a synthesis for `make-video`: channel principles supported by current data, a catalog of what I already shipped, topic families that look saturated or open, recurring audience language, cross-platform mismatches, and concrete production decisions.
+
+That file enters the next routing pass beside the refreshed creator database. External outliers tell me where demand may exist. My own results tell me what this audience has already rewarded, ignored, or seen too many times. Neither source writes the video. They pressure-test the idea before I spend time producing it.
+
+## Why this reduces the back-and-forth
+
+The agent still makes mistakes. The pipeline makes the mistakes smaller.
+
+I fix a weak metaphor in `design.md` before animation and a bad sentence before voice. The verbatim validator catches an invented face-cam cut. `shot-plan.json` exposes repeated motion. The linter returns a selector and timestamp for a clipped label. Old approvals expire after a render changes. The server needs a real posting result before it archives the project. The next brief starts with measured results instead of a vague memory of what seemed to work.
+
+I am no longer asking one model to remember the entire process and judge its own work in the same pass. I can open a project months later and see the source, the decisions, the review evidence, and the exact file that shipped.
+
+## What I made public
+
+I did not dump the private glue that contains my dashboard paths, account connections, or credentials. That code would be unsafe to publish and hard for anyone else to run.
+
+I published the portable parts:
+
+- an installable `make-video-pipeline` skill
+- the full skill and artifact map
+- separate generated-voice and real-voice lane instructions
+- the staged prompt pack
+- the shot-plan schema and example
+- deterministic HyperFrames and GSAP rules
+- live, scrubbable motion examples
+- the rendered-frame linter method, implementation, and copyable build prompt
+- the visual, audio, cover, seal, and publishing gates
+
+The private adapters will differ for every dashboard and posting account. The files above contain the decisions, thresholds, schemas, and review loop that make the process work.
+
+The public repository now includes the complete skill map, a copyable starter skill, the prompt pack, live GSAP examples, the shot-plan format, and the rendered-frame linter design:
+
+[github.com/Adam-Rosler/hyperframes-animation-workflow](https://github.com/Adam-Rosler/hyperframes-animation-workflow)

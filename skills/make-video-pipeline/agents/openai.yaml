@@ -1,0 +1,4 @@
+interface:
+  display_name: "Make Video Pipeline"
+  short_description: "Produce videos through staged skills and gates"
+  default_prompt: "Use $make-video-pipeline to take this idea or recording through a complete, verified video workflow."
